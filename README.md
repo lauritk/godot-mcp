@@ -38,6 +38,54 @@ This MCP gives Claude direct access to your Godot editor. It can see your scene 
 }
 ```
 
+**VSCode with GitHub Copilot** (`.vscode/mcp.json` in your project):
+
+Via command line:
+```bash
+code --add-mcp '{"name":"godot-mcp","command":"npx","args":["-y","@satelliteoflove/godot-mcp"]}'
+```
+
+Or manually create `.vscode/mcp.json`:
+```json
+{
+  "servers": {
+    "godot-mcp": {
+      "command": "npx",
+      "args": ["-y", "@satelliteoflove/godot-mcp"]
+    }
+  }
+}
+```
+
+**GitHub Copilot CLI** (`~/.copilot/mcp-config.json` user-level or `.copilot/mcp-config.json` project-level):
+
+Via interactive command (run `copilot` then use):
+```
+/mcp add
+```
+Follow the prompts to add godot-mcp server.
+
+Or manually create config file:
+```json
+{
+  "mcpServers": {
+    "godot-mcp": {
+      "command": "npx",
+      "args": ["-y", "@satelliteoflove/godot-mcp"]
+    }
+  }
+}
+```
+
+**Other MCP Clients** (generic stdio configuration):
+
+Most MCP clients support stdio transport. Use this configuration pattern:
+- **Command**: `npx`
+- **Args**: `["-y", "@satelliteoflove/godot-mcp"]`
+- **Environment variables** (optional):
+  - `GODOT_HOST`: Override Godot addon host (auto-detected in WSL)
+  - `GODOT_PORT`: Override Godot addon port (default: `6550`)
+
 ### 2. Install the Godot addon
 
 ```bash
@@ -91,6 +139,126 @@ In the Godot Editor bottom panel (**MCP**), you can configure what the addon lis
 - **Port override** → change the listen port from `6550`
 
 If you enable **Port override**, set `GODOT_PORT` on the server to match.
+
+### Running from Source (Development)
+
+To use the development version running from source code:
+
+1. Clone and setup:
+```bash
+git clone https://github.com/satelliteoflove/godot-mcp.git
+cd godot-mcp/server
+npm install
+```
+
+2. Build (optional - you can run TypeScript directly with tsx):
+```bash
+npm run build
+```
+
+3. Configure your MCP client to use the local version:
+
+**Option A: Run compiled JavaScript** (requires `npm run build` first)
+```json
+{
+  "command": "node",
+  "args": ["/absolute/path/to/godot-mcp/server/dist/index.js"]
+}
+```
+
+**Option B: Run TypeScript directly** (no build required, uses tsx)
+```json
+{
+  "command": "npx",
+  "args": ["tsx", "/absolute/path/to/godot-mcp/server/src/index.ts"]
+}
+```
+
+**Option C: Use npm script**
+```json
+{
+  "command": "npm",
+  "args": ["run", "start", "--prefix", "/absolute/path/to/godot-mcp/server"]
+}
+```
+
+**Option D: Run locally built package with npm link** (requires `npm run build && npm link` first)
+```json
+{
+  "command": "godot-mcp"
+}
+```
+
+To set up npm link:
+```bash
+cd /path/to/godot-mcp/server
+npm run build
+npm link
+```
+
+This makes the `godot-mcp` command available globally, pointing to your local build.
+
+**Option E: Use npx with local package** (requires `npm run build` first)
+```json
+{
+  "command": "npx",
+  "args": ["-y", "/absolute/path/to/godot-mcp/server"]
+}
+```
+
+This runs the built package from the local directory using npx, useful for testing the build without global installation.
+
+Full examples for each MCP client:
+
+**Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
+```json
+{
+  "mcpServers": {
+    "godot-mcp-dev": {
+      "command": "npx",
+      "args": ["tsx", "/absolute/path/to/godot-mcp/server/src/index.ts"]
+    }
+  }
+}
+```
+
+**Claude Code** (`.mcp.json` in your project):
+```json
+{
+  "mcpServers": {
+    "godot-mcp-dev": {
+      "command": "npx",
+      "args": ["tsx", "/absolute/path/to/godot-mcp/server/src/index.ts"]
+    }
+  }
+}
+```
+
+**VSCode with GitHub Copilot** (`.vscode/mcp.dev.json` in your project):
+```json
+{
+  "servers": {
+    "godot-mcp-dev": {
+      "command": "npx",
+      "args": ["tsx", "/absolute/path/to/godot-mcp/server/src/index.ts"]
+    }
+  }
+}
+```
+
+**GitHub Copilot CLI** (`.copilot/mcp-config.dev.json`):
+```json
+{
+  "mcpServers": {
+    "godot-mcp-dev": {
+      "command": "npx",
+      "args": ["tsx", "/absolute/path/to/godot-mcp/server/src/index.ts"]
+    }
+  }
+}
+```
+
+Replace `/absolute/path/to/godot-mcp` with your actual clone path. Use Option A or C from above if you prefer compiled JS or npm scripts.
 
 ## CLI smoke test (paste-ready JSON-RPC)
 
