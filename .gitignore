@@ -9,6 +9,7 @@ server/src/*.js
 # IDE
 .idea/
 .vscode/
+.copilot/
 *.swp
 *.swo
 
