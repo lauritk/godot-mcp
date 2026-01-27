@@ -116,20 +116,36 @@ export class InteractiveCli {
 
         this.daemonProcess = spawn(process.execPath, [daemonScript], {
           stdio: 'inherit',
-          detached: false, // Keep attached so we can see output
+          detached: false,
         });
 
         this.autoStartedDaemon = true;
 
-        // Give daemon time to start and connect
-        setTimeout(() => {
-          if (isDaemonRunning()) {
-            console.log('✅ Daemon started successfully');
-            resolve();
-          } else {
-            reject(new Error('Daemon failed to start - check console output above'));
+        // Try to connect to daemon (instead of checking PID)
+        const attemptConnection = async (retries = 0): Promise<void> => {
+          if (retries > 5) {
+            reject(new Error('Daemon started but failed to connect after 5 attempts - check if Godot is running'));
+            return;
           }
-        }, 3000);
+
+          try {
+            const testClient = new IpcClient();
+            await testClient.connect(getIpcPath());
+            console.log('✅ Connected to daemon');
+            await testClient.disconnect();
+            resolve();
+          } catch (error) {
+            if (retries < 5) {
+              console.log(`Attempting to connect to daemon... (attempt ${retries + 1}/5)`);
+              await new Promise(r => setTimeout(r, 1000));
+              attemptConnection(retries + 1);
+            } else {
+              reject(error);
+            }
+          }
+        };
+
+        attemptConnection();
       } catch (error) {
         reject(new Error(`Failed to start daemon: ${(error as Error).message}`));
       }

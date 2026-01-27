@@ -277,3 +277,12 @@ export async function startDaemon(): Promise<void> {
   // Keep process running
   await new Promise(() => {});
 }
+
+// If this script is run directly, start the daemon
+if (import.meta.url === `file://${process.argv[1]}`) {
+  startDaemon().catch((error) => {
+    console.error('Fatal error starting daemon:', error);
+    process.exit(1);
+  });
+  // Don't block - the daemon runs in the background via IPC server
+}
