@@ -102,7 +102,7 @@ Open your Godot project, restart your AI assistant, and start building.
       │              │              │              │
 ┌─────▼────┐  ┌─────▼──────┐  ┌───▼──────┐  ┌───▼────────┐
 │ CLI      │  │ Interactive│  │ MCP      │  │ External   │
-│ Commands │  │ CLI (-I)   │  │ Client   │  │ Tools      │
+│ Commands │  │ CLI   │  │ Client   │  │ Tools      │
 │          │  │            │  │ (stdio)  │  │            │
 └──────────┘  └────────────┘  └──────────┘  └────────────┘
 ```
@@ -142,7 +142,7 @@ Interactive CLI provides a REPL-like interface to interact with the daemon:
 # Start interactive mode (auto-starts daemon if needed)
 godot-mcp --interactive
 # or
-godot-mcp -I
+godot-mcp -i
 
 # Start interactive mode in direct mode (no daemon)
 godot-mcp --interactive --direct
@@ -175,7 +175,7 @@ Control:
 Example interactive session:
 
 ```bash
-$ godot-mcp -I
+$ godot-mcp -i
 
 🎮 Godot MCP - Interactive CLI
 ✅ Connected! Type "help" for commands.
@@ -225,7 +225,7 @@ godot-mcp --direct     # Explicitly use direct mode
 ### Daemon Mode
 ```bash
 godot-mcp --daemon              # Start daemon
-godot-mcp -I                    # Start interactive CLI (uses daemon)
+godot-mcp -i                    # Start interactive CLI (uses daemon)
 ```
 - **Best for**: Development, interactive exploration, multiple tools
 - **Characteristics**: Background process, persistent connection, IPC-based
@@ -233,7 +233,7 @@ godot-mcp -I                    # Start interactive CLI (uses daemon)
 ### Interactive CLI
 ```bash
 godot-mcp --interactive         # Interactive mode with daemon
-godot-mcp -I --direct           # Interactive mode without daemon
+godot-mcp -i --direct           # Interactive mode without daemon
 ```
 - **Best for**: Learning tools, testing commands, development workflow
 - **Characteristics**: REPL interface, command history, status display

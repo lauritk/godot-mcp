@@ -11,7 +11,7 @@ import { getIpcPath } from './ipc/paths.js';
 const { values, positionals } = parseArgs({
   options: {
     'install-addon': { type: 'boolean', short: 'i' },
-    'interactive': { type: 'boolean', short: 'I' },
+    'interactive': { type: 'boolean' },
     'daemon': { type: 'boolean', short: 'd' },
     'direct': { type: 'boolean', short: 'D' },
     'version': { type: 'boolean', short: 'v' },
@@ -25,27 +25,28 @@ if (values.help) {
 
 Usage:
   godot-mcp                              Start the MCP server (direct mode)
-  godot-mcp --interactive, -I            Start interactive CLI (with daemon)
-  godot-mcp --interactive --direct, -I -D  Start interactive CLI (direct mode)
+  godot-mcp --interactive                Start interactive CLI (with daemon)
+  godot-mcp --interactive --direct       Start interactive CLI (direct mode)
   godot-mcp --daemon, -d                 Start daemon process
   godot-mcp daemon <command>             Control daemon (start|stop|restart|status)
-  godot-mcp --install-addon <path>       Install addon to a Godot project
+  godot-mcp --install-addon <path>, -i   Install addon to a Godot project
   godot-mcp --version                    Show version
   godot-mcp --help                       Show this help
 
 Options:
-  -I, --interactive              Start interactive CLI mode
-  -D, --direct                   Force direct mode (bypass daemon)
-  -d, --daemon                   Start daemon process
-  -i, --install-addon            Install the Godot addon
-  -v, --version                  Show version number
-  -h, --help                     Show help
+  --interactive              Start interactive CLI mode
+  -D, --direct               Force direct mode (bypass daemon)
+  -d, --daemon               Start daemon process
+  -i, --install-addon        Install the Godot addon
+  -v, --version              Show version number
+  -h, --help                 Show help
 
 Examples:
   godot-mcp                      # Start MCP server directly
   godot-mcp --interactive        # Start interactive mode (uses daemon)
   godot-mcp --interactive --direct  # Start interactive mode (direct only)
   godot-mcp --daemon             # Start background daemon
+  godot-mcp -d                   # Same as above (shorthand)
   godot-mcp daemon status        # Check daemon status
   godot-mcp daemon stop          # Stop daemon
 `);
