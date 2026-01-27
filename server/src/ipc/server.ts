@@ -56,8 +56,9 @@ export class IpcServer {
    * Handle new client connection
    */
   private handleNewClient(socket: net.Socket): void {
-    logger.info(`New IPC client connected`);
-    console.log('📡 CLI client connected');
+    const clientId = Math.random().toString(36).substr(2, 9);
+    logger.info(`New IPC client connected [${clientId}]`);
+    console.log(`📡 CLI client connected [${clientId}]`);
     this.clients.add(socket);
 
     let messageBuffer = '';
@@ -84,13 +85,13 @@ export class IpcServer {
     socket.on('error', (error) => {
       logger.warningRateLimited(
         'ipc-client-error',
-        `IPC client error: ${error.message}`
+        `IPC client error [${clientId}]: ${error.message}`
       );
     });
 
     socket.on('close', () => {
-      logger.info('IPC client disconnected');
-      console.log('📡 CLI client disconnected');
+      logger.info(`IPC client disconnected [${clientId}]`);
+      console.log(`📡 CLI client disconnected [${clientId}]`);
       this.clients.delete(socket);
     });
   }

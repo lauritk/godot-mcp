@@ -134,6 +134,7 @@ export class InteractiveCli {
             await testClient.connect(getIpcPath());
             console.log('✅ Connected to daemon');
             await testClient.disconnect();
+            console.log('(test connection closed)');
             resolve();
           } catch (error) {
             if (retries < 5) {

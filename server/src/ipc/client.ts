@@ -33,6 +33,7 @@ export class IpcClient {
       this.socket.on('connect', () => {
         this.connected = true;
         logger.info('IPC client connected to daemon');
+        console.log('(IPC client: connected)');
         resolve();
       });
 
@@ -44,12 +45,14 @@ export class IpcClient {
         this.connected = false;
         if (!this.socket?.connecting) {
           logger.error(`IPC client error: ${error.message}`);
+          console.error(`(IPC client error: ${error.message})`);
         }
         reject(error);
       });
 
       this.socket.on('close', () => {
         this.connected = false;
+        console.log('(IPC client: socket closed)');
       });
 
       // Timeout for connection
