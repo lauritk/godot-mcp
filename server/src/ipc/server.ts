@@ -87,6 +87,7 @@ export class IpcServer {
         'ipc-client-error',
         `IPC client error [${clientId}]: ${error.message}`
       );
+      console.error(`📡 CLI client error [${clientId}]: ${error.message}`);
     });
 
     socket.on('close', () => {
