@@ -92,6 +92,12 @@ export class InteractiveCli {
       
       // Finally show prompt - this must be after all event listeners are set up
       this.printPrompt();
+      
+      // Keep the function alive - don't return until process exits
+      // This prevents the async start() function from completing
+      await new Promise(() => {
+        // Never resolves - event handlers will call process.exit() when needed
+      });
     } catch (error) {
       console.error(`❌ Failed to start: ${(error as Error).message}`);
       this.cleanup();
@@ -125,12 +131,18 @@ export class InteractiveCli {
         // Get the directory of this script
         const __filename = fileURLToPath.fileURLToPath(import.meta.url);
         const __dirname = path.dirname(__filename);
-        const srcDaemon = path.join(__dirname, '../daemon/daemon.ts');
-
+        
+        // Detect if running from src/ (dev) or dist/ (prod)
+        const isProduction = __dirname.includes('/dist/');
+        const daemonPath = isProduction
+          ? path.join(__dirname, '../daemon/daemon.js')  // Production: use .js
+          : path.join(__dirname, '../daemon/daemon.ts'); // Dev: use .ts
+        
         console.log('Starting daemon...');
 
-        // Always use tsx when running from source (development and dev scripts)
-        this.daemonProcess = spawn('tsx', [srcDaemon], {
+        // Use tsx for dev, node for production
+        const command = isProduction ? 'node' : 'tsx';
+        this.daemonProcess = spawn(command, [daemonPath], {
           stdio: 'inherit',
           detached: false,
         });
