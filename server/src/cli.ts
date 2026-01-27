@@ -158,7 +158,22 @@ if (values.daemon) {
   process.exit(0);
 }
 
-// Default: Start MCP server in direct mode
+// Default mode: Start MCP server
+// This can be either direct mode or daemon mode depending on --direct flag
+// and whether daemon is already running
+
+// If --direct flag is set, always use direct mode
+if (values.direct) {
+  const { main } = await import('./index.js');
+  main().catch((error) => {
+    console.error('[godot-mcp] Fatal error:', error);
+    process.exit(1);
+  });
+  process.exit(0);
+}
+
+// Otherwise start MCP server in direct mode
+// (In the future, we could implement auto-daemon mode here)
 // Dynamic import avoids loading MCP SDK for CLI commands (fixes npx stdin issue)
 const { main } = await import('./index.js');
 main().catch((error) => {
