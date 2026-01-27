@@ -60,5 +60,15 @@
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "nodemonConfig": {
+    "delay": 2000,
+    "ignore": [
+      "dist/**",
+      "addon/**",
+      "node_modules/**",
+      "*.test.ts",
+      ".git/**"
+    ]
   }
 }
