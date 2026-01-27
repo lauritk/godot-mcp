@@ -70,8 +70,10 @@ Or manually create config file:
 {
   "mcpServers": {
     "godot-mcp": {
+      "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@satelliteoflove/godot-mcp"]
+      "args": ["-y", "@satelliteoflove/godot-mcp"],
+      "tools": ["*"]
     }
   }
 }
@@ -251,8 +253,10 @@ Full examples for each MCP client:
 {
   "mcpServers": {
     "godot-mcp-dev": {
+      "type": "stdio",
       "command": "npx",
-      "args": ["tsx", "/absolute/path/to/godot-mcp/server/src/index.ts"]
+      "args": ["tsx", "/absolute/path/to/godot-mcp/server/src/index.ts"],
+      "tools": ["*"]
     }
   }
 }
