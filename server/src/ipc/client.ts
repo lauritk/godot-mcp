@@ -37,6 +37,8 @@ export class IpcClient {
 
       this.socket.on('connect', () => {
         this.connected = true;
+        // Keep the socket alive so process doesn't exit
+        this.socket?.ref();
         logger.info('IPC client connected to daemon');
         resolve();
       });
@@ -177,6 +179,8 @@ export class IpcClient {
   async disconnect(): Promise<void> {
     return new Promise((resolve) => {
       if (this.socket) {
+        // Unref socket to allow process to exit if needed
+        this.socket.unref();
         this.socket.destroy();
       }
       this.connected = false;

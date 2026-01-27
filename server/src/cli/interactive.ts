@@ -64,8 +64,6 @@ export class InteractiveCli {
       process.stdin.resume();
       process.stdin.setEncoding('utf8');
       
-      this.printPrompt();
-
       // Handle user input
       this.rl.on('line', (line) => {
         this.handleInput(line);
@@ -91,6 +89,9 @@ export class InteractiveCli {
       if (process.stdout.isTTY) {
         process.stdout.ref();
       }
+      
+      // Finally show prompt - this must be after all event listeners are set up
+      this.printPrompt();
     } catch (error) {
       console.error(`❌ Failed to start: ${(error as Error).message}`);
       this.cleanup();
@@ -181,6 +182,13 @@ export class InteractiveCli {
    * Print prompt
    */
   private printPrompt(): void {
+    // Ensure stdin is resumed and referenced
+    if (process.stdin.isPaused?.()) {
+      process.stdin.resume();
+    }
+    if (process.stdin.isTTY) {
+      process.stdin.ref();
+    }
     process.stdout.write('godot> ');
   }
 
