@@ -272,7 +272,21 @@ export class McpDaemon {
    */
   private cleanup(): void {
     try {
+      // Close IPC server
+      if (this.ipcServer) {
+        this.ipcServer.close();
+      }
+      
+      // Close Godot WebSocket connection
+      const godotConnection = getGodotConnection();
+      if (godotConnection) {
+        godotConnection.disconnect();
+      }
+      
+      // Remove PID file
       removePidFile();
+      
+      console.log('🧹 Daemon cleanup complete');
     } catch (error) {
       // Ignore cleanup errors
     }

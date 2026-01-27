@@ -508,8 +508,15 @@ export class InteractiveCli {
       // Ignore
     }
 
-    // Don't kill auto-started daemon on exit
-    // (let it keep running for future CLI sessions)
+    // Kill auto-started daemon on exit to prevent ghost connections
+    if (this.autoStartedDaemon && this.daemonProcess) {
+      try {
+        this.daemonProcess.kill('SIGTERM');
+        console.log('🛑 Daemon stopped');
+      } catch (error) {
+        // Daemon might already be dead
+      }
+    }
   }
 }
 
