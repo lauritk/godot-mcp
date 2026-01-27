@@ -57,11 +57,20 @@ export class IpcServer {
    */
   private handleNewClient(socket: net.Socket): void {
     const clientId = Math.random().toString(36).substr(2, 9);
+    let isLogged = false; // Don't log connection until we see a real command
+    let connectionTime = Date.now();
+    
     logger.info(`New IPC client connected [${clientId}]`);
-    console.log(`📡 CLI client connected [${clientId}]`);
     this.clients.add(socket);
 
     let messageBuffer = '';
+
+    const logConnection = () => {
+      if (!isLogged) {
+        isLogged = true;
+        console.log(`📡 CLI client connected [${clientId}]`);
+      }
+    };
 
     socket.on('data', (data) => {
       messageBuffer += data.toString('utf8');
@@ -74,6 +83,8 @@ export class IpcServer {
         if (line.trim()) {
           try {
             const message = JSON.parse(line) as IpcRequest;
+            // Log connection when we see the first real command
+            logConnection();
             this.handleRequest(socket, message);
           } catch (error) {
             logger.error(`Failed to parse IPC message: ${(error as Error).message}`);
@@ -87,12 +98,21 @@ export class IpcServer {
         'ipc-client-error',
         `IPC client error [${clientId}]: ${error.message}`
       );
-      console.error(`📡 CLI client error [${clientId}]: ${error.message}`);
+      if (isLogged) {
+        console.error(`📡 CLI client error [${clientId}]: ${error.message}`);
+      }
     });
 
     socket.on('close', () => {
-      logger.info(`IPC client disconnected [${clientId}]`);
-      console.log(`📡 CLI client disconnected [${clientId}]`);
+      const lifespan = Date.now() - connectionTime;
+      // Only log disconnect if we logged the connection
+      if (isLogged) {
+        logger.info(`IPC client disconnected [${clientId}]`);
+        console.log(`📡 CLI client disconnected [${clientId}]`);
+      } else {
+        // Test client that didn't send commands - don't log
+        logger.info(`IPC test client closed [${clientId}] (lifespan: ${lifespan}ms)`);
+      }
       this.clients.delete(socket);
     });
   }

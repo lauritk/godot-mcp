@@ -132,8 +132,8 @@ export class InteractiveCli {
           try {
             const testClient = new IpcClient(true); // quiet mode - don't print logs
             await testClient.connect(getIpcPath());
-            // Test client closes silently (don't await, let it close in background)
-            testClient.disconnect().catch(() => {}); // Ignore errors on disconnect
+            // Wait for test client to fully disconnect before resolving
+            await testClient.disconnect();
             resolve();
           } catch (error) {
             if (retries < 5) {
