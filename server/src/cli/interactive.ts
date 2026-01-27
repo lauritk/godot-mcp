@@ -59,6 +59,11 @@ export class InteractiveCli {
 
       console.log('✅ Connected! Type "help" for commands.');
       console.log('');
+      
+      // Keep stdin open and ensure readline doesn't pause
+      process.stdin.resume();
+      process.stdin.setEncoding('utf8');
+      
       this.printPrompt();
 
       // Handle user input
@@ -77,6 +82,15 @@ export class InteractiveCli {
         this.cleanup();
         process.exit(0);
       });
+      
+      // Prevent process from exiting if stdin/stdout are TTY
+      // This is important when running under nodemon
+      if (process.stdin.isTTY) {
+        process.stdin.ref();
+      }
+      if (process.stdout.isTTY) {
+        process.stdout.ref();
+      }
     } catch (error) {
       console.error(`❌ Failed to start: ${(error as Error).message}`);
       this.cleanup();

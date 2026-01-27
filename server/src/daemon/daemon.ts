@@ -56,8 +56,19 @@ export class McpDaemon {
       writePidFile(process.pid);
 
       this.isRunning = true;
+      
+      // Print detailed connection info
+      const ipcPath = getIpcPath();
       console.log(`✅ MCP daemon started (PID: ${process.pid})`);
+      console.log(`📡 IPC listening on: ${ipcPath}`);
+      const conn = getGodotConnection();
+      if (conn?.isConnected) {
+        const diag = conn.getDiagnostics();
+        console.log(`🎮 Godot connected at: ws://${diag.url}`);
+      }
+      
       logger.info(`✅ MCP daemon started (PID: ${process.pid})`);
+      logger.info(`📡 IPC listening on: ${ipcPath}`);
     } catch (error) {
       const msg = `Failed to start daemon: ${(error as Error).message}`;
       console.error(msg);
