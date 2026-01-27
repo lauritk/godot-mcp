@@ -312,18 +312,6 @@ export class InteractiveCli {
         case 'exit':
           console.log(`👋 Goodbye! Session uptime: ${this.getSessionUptime()}`);
           this.cleanup();
-          
-          // If running under nodemon (dev mode), send SIGINT to parent to stop it too
-          if (process.env.npm_lifecycle_event?.includes('dev:')) {
-            try {
-              if (process.ppid) {
-                process.kill(process.ppid, 'SIGINT');
-              }
-            } catch (error) {
-              // Parent might not be killable, that's ok
-            }
-          }
-          
           process.exit(0);
           break;
 
@@ -491,6 +479,7 @@ export class InteractiveCli {
     console.log('  clear, cls              Clear screen');
     console.log('  help                    Show this help');
     console.log('  quit, exit              Exit interactive mode');
+    console.log('                          (In dev mode: Ctrl+C to also stop nodemon)');
     console.log('');
     console.log(`Session Uptime: ${this.getSessionUptime()} | Commands: ${this.commandCount}`);
     console.log('');
