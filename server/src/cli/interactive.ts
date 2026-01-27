@@ -1,5 +1,7 @@
 import * as readline from 'readline';
 import * as net from 'net';
+import * as path from 'path';
+import * as fileURLToPath from 'url';
 import { spawn, ChildProcess } from 'child_process';
 import { IpcClient } from '../ipc/index.js';
 import { getIpcPath } from '../ipc/paths.js';
@@ -105,26 +107,29 @@ export class InteractiveCli {
   private async startDaemon(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
-        // Try to start daemon via npm script or node
-        const nodePath = process.execPath;
-        const daemonScript = require.resolve('../daemon/daemon.js');
+        // Get the directory of this script in dist
+        const __filename = fileURLToPath.fileURLToPath(import.meta.url);
+        const __dirname = path.dirname(__filename);
+        const daemonScript = path.join(__dirname, '../daemon/daemon.js');
 
-        this.daemonProcess = spawn(nodePath, [daemonScript], {
+        console.log(`Starting daemon from: ${daemonScript}`);
+
+        this.daemonProcess = spawn(process.execPath, [daemonScript], {
           stdio: 'inherit',
-          detached: true,
+          detached: false, // Keep attached so we can see output
         });
 
         this.autoStartedDaemon = true;
 
-        // Give daemon time to start
+        // Give daemon time to start and connect
         setTimeout(() => {
           if (isDaemonRunning()) {
-            logger.info('Daemon started successfully');
+            console.log('✅ Daemon started successfully');
             resolve();
           } else {
-            reject(new Error('Daemon failed to start'));
+            reject(new Error('Daemon failed to start - check console output above'));
           }
-        }, 2000);
+        }, 3000);
       } catch (error) {
         reject(new Error(`Failed to start daemon: ${(error as Error).message}`));
       }

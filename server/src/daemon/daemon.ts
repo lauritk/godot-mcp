@@ -26,17 +26,21 @@ export class McpDaemon {
 
   async start(): Promise<void> {
     try {
+      console.log('🚀 Starting MCP daemon...');
       logger.info('🚀 Starting MCP daemon...');
 
       // 1. Initialize Godot WebSocket connection
+      console.log('Initializing Godot WebSocket connection...');
       logger.info('Initializing Godot WebSocket connection...');
       await initializeGodotConnection();
 
       // 2. Create MCP server (shared implementation)
+      console.log('Creating MCP server...');
       logger.info('Creating MCP server...');
       this.mcpServer = createMcpServer();
 
       // 3. Create and start IPC server
+      console.log('Starting IPC server...');
       logger.info('Starting IPC server...');
       this.ipcServer = new IpcServer({
         onCommand: (command, payload) =>
@@ -52,11 +56,12 @@ export class McpDaemon {
       writePidFile(process.pid);
 
       this.isRunning = true;
+      console.log(`✅ MCP daemon started (PID: ${process.pid})`);
       logger.info(`✅ MCP daemon started (PID: ${process.pid})`);
     } catch (error) {
-      logger.error(
-        `Failed to start daemon: ${(error as Error).message}`
-      );
+      const msg = `Failed to start daemon: ${(error as Error).message}`;
+      console.error(msg);
+      logger.error(msg);
       this.cleanup();
       process.exit(1);
     }
