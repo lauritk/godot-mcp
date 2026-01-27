@@ -130,11 +130,10 @@ export class InteractiveCli {
           }
 
           try {
-            const testClient = new IpcClient();
+            const testClient = new IpcClient(true); // quiet mode - don't print logs
             await testClient.connect(getIpcPath());
-            console.log('✅ Connected to daemon');
+            // Test client closes silently
             await testClient.disconnect();
-            console.log('(test connection closed)');
             resolve();
           } catch (error) {
             if (retries < 5) {

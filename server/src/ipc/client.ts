@@ -20,6 +20,11 @@ export class IpcClient {
   private messageBuffer = '';
   private connected = false;
   private requestTimeoutMs = 30000; // 30 seconds
+  private quiet = false; // Suppress console output for test connections
+
+  constructor(quiet = false) {
+    this.quiet = quiet;
+  }
 
   /**
    * Connect to IPC daemon
@@ -33,7 +38,9 @@ export class IpcClient {
       this.socket.on('connect', () => {
         this.connected = true;
         logger.info('IPC client connected to daemon');
-        console.log('(IPC client: connected)');
+        if (!this.quiet) {
+          console.log('(IPC client: connected)');
+        }
         resolve();
       });
 
@@ -45,14 +52,18 @@ export class IpcClient {
         this.connected = false;
         if (!this.socket?.connecting) {
           logger.error(`IPC client error: ${error.message}`);
-          console.error(`(IPC client error: ${error.message})`);
+          if (!this.quiet) {
+            console.error(`(IPC client error: ${error.message})`);
+          }
         }
         reject(error);
       });
 
       this.socket.on('close', () => {
         this.connected = false;
-        console.log('(IPC client: socket closed)');
+        if (!this.quiet) {
+          console.log('(IPC client: socket closed)');
+        }
       });
 
       // Timeout for connection
