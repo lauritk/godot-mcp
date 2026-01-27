@@ -201,10 +201,12 @@ export class GodotConnection extends EventEmitter {
         try {
           await this.performHandshake();
           this.currentState = 'connected';
+          console.log('✅ Connected to Godot');
         } catch (error) {
           this.currentState = 'connected';
           const errorMessage = error instanceof Error ? error.message : String(error);
           logger.error('Handshake failed (addon may be outdated)', { error: errorMessage });
+          console.error('❌ Godot handshake failed:', errorMessage);
           this.emit('handshake_failed', { error: errorMessage });
         }
 
@@ -228,6 +230,7 @@ export class GodotConnection extends EventEmitter {
           this.lastDisconnectReason = 'rejected_another_client';
           this.rejectionCount++;
           const reasonStr = reason?.toString() || 'Another client is already connected';
+          console.error('❌ Connection rejected: another client already connected');
           logger.critical('Connection rejected: another client already connected', {
             reason: reasonStr,
             suggestion: 'Multiple MCP server processes may be running',
@@ -238,8 +241,10 @@ export class GodotConnection extends EventEmitter {
           });
         } else if (wasConnected) {
           this.lastDisconnectReason = 'connection_lost';
+          console.warn('⚠️  Disconnected from Godot');
         } else if (this.lastDisconnectReason === 'never_connected') {
           this.lastDisconnectReason = 'connection_refused';
+          console.warn('⚠️  Could not connect to Godot');
         }
 
         this.cleanup();

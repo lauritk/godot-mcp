@@ -57,6 +57,7 @@ export class IpcServer {
    */
   private handleNewClient(socket: net.Socket): void {
     logger.info(`New IPC client connected`);
+    console.log('📡 CLI client connected');
     this.clients.add(socket);
 
     let messageBuffer = '';
@@ -89,6 +90,7 @@ export class IpcServer {
 
     socket.on('close', () => {
       logger.info('IPC client disconnected');
+      console.log('📡 CLI client disconnected');
       this.clients.delete(socket);
     });
   }

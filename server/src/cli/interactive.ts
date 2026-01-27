@@ -107,14 +107,15 @@ export class InteractiveCli {
   private async startDaemon(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
-        // Get the directory of this script in dist
+        // Get the directory of this script
         const __filename = fileURLToPath.fileURLToPath(import.meta.url);
         const __dirname = path.dirname(__filename);
-        const daemonScript = path.join(__dirname, '../daemon/daemon.js');
+        const srcDaemon = path.join(__dirname, '../daemon/daemon.ts');
 
-        console.log(`Starting daemon from: ${daemonScript}`);
+        console.log('Starting daemon...');
 
-        this.daemonProcess = spawn(process.execPath, [daemonScript], {
+        // Always use tsx when running from source (development and dev scripts)
+        this.daemonProcess = spawn('tsx', [srcDaemon], {
           stdio: 'inherit',
           detached: false,
         });
