@@ -1,98 +1,25 @@
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  ListResourcesRequestSchema,
-  ReadResourceRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
+import { createMcpServer, startMcpServerWithStdio, initializeGodotConnection } from './core/mcp-server.js';
+import { logger } from './utils/logger.js';
 
-import { initializeConnection, getGodotConnection } from './connection/websocket.js';
-import { registry } from './core/registry.js';
-import { registerAllTools } from './tools/index.js';
-import { registerAllResources } from './resources/index.js';
-import { GodotCommandError } from './utils/errors.js';
-import { setMcpServer, logger } from './utils/logger.js';
-import { getServerVersion } from './version.js';
-
-registerAllTools();
-registerAllResources();
-
+/**
+ * Main entry point for direct/standalone MCP server mode
+ * Uses stdio transport for communication
+ */
 export async function main() {
-  const server = new Server(
-    {
-      name: 'godot-mcp',
-      version: getServerVersion(),
-    },
-    {
-      capabilities: {
-        tools: {},
-        resources: {},
-        logging: {},
-      },
-    }
-  );
+  try {
+    // Initialize Godot WebSocket connection
+    await initializeGodotConnection();
 
-  setMcpServer(server);
+    // Create MCP server with all handlers
+    const server = createMcpServer();
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools: registry.getToolList() };
-  });
+    // Start server with stdio transport
+    await startMcpServerWithStdio(server);
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    const godot = getGodotConnection();
-
-    try {
-      const result = await registry.executeTool(name, args ?? {}, { godot });
-      if (typeof result === 'string') {
-        return {
-          content: [{ type: 'text', text: result }],
-        };
-      }
-      return {
-        content: [result],
-      };
-    } catch (error) {
-      let message: string;
-      if (error instanceof GodotCommandError) {
-        message = `[${error.code}] ${error.message}`;
-      } else if (error instanceof Error) {
-        message = error.message;
-      } else {
-        message = String(error);
-      }
-      return {
-        content: [{ type: 'text', text: `Error: ${message}` }],
-        isError: true,
-      };
-    }
-  });
-
-  server.setRequestHandler(ListResourcesRequestSchema, async () => {
-    return { resources: registry.getResourceList() };
-  });
-
-  server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-    const { uri } = request.params;
-    const godot = getGodotConnection();
-    const resource = registry.getResourceByUri(uri);
-
-    try {
-      const content = await registry.readResource(uri, { godot });
-      return {
-        contents: [{ uri, mimeType: resource?.mimeType ?? 'application/json', text: content }],
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`Failed to read resource: ${message}`);
-    }
-  });
-
-  await initializeConnection();
-
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-
-  logger.info('Server started');
+    logger.info('Server started in direct mode');
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    logger.error(`Failed to start server: ${errorMsg}`);
+    process.exit(1);
+  }
 }
