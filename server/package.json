@@ -27,6 +27,10 @@
     "cli": "node dist/cli.js",
     "dev": "tsc --watch",
     "dev:cli": "nodemon --exec 'tsx src/cli.ts' --ext ts --watch src",
+    "daemon": "node dist/cli.js --daemon",
+    "daemon:dev": "nodemon --exec 'tsx src/cli.ts --daemon' --ext ts --watch src",
+    "interactive": "node dist/cli.js --interactive",
+    "interactive:dev": "nodemon --exec 'tsx src/cli.ts --interactive' --ext ts --watch src",
     "test": "vitest run",
     "test:watch": "vitest",
     "generate-docs": "tsx scripts/generate-docs.ts"

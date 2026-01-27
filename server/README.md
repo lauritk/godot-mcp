@@ -307,9 +307,30 @@ PID files stored at:
 cd server
 npm install && npm run build
 npm test
-npm run dev                 # Watch mode
-godot-mcp --interactive     # Test interactive CLI
+
+# Development mode with watch
+npm run dev                 # TypeScript watch mode
+npm run daemon:dev          # Start daemon with watch
+npm run interactive:dev     # Start interactive CLI with watch
+
+# Production
+npm run daemon              # Start daemon
+npm run interactive         # Start interactive CLI
 ```
+
+### npm Scripts Reference
+
+| Script | Purpose |
+|--------|---------|
+| `npm run build` | Compile TypeScript to JavaScript |
+| `npm run dev` | Watch TypeScript files and recompile |
+| `npm run test` | Run tests once |
+| `npm run test:watch` | Run tests in watch mode |
+| `npm run daemon` | Start MCP daemon (production) |
+| `npm run daemon:dev` | Start daemon with TypeScript watch |
+| `npm run interactive` | Start interactive CLI (production) |
+| `npm run interactive:dev` | Start interactive CLI with watch |
+| `npm run cli` | Run CLI directly with compiled JS |
 
 ## License
 
