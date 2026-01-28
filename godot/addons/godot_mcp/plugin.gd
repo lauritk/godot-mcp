@@ -1,10 +1,8 @@
 @tool
 extends EditorPlugin
 
-const WebSocketServer := preload("res://addons/godot_mcp/websocket_server.gd")
-const CommandRouter := preload("res://addons/godot_mcp/command_router.gd")
-const StatusPanel := preload("res://addons/godot_mcp/ui/status_panel.tscn")
-const MCPDebuggerPlugin := preload("res://addons/godot_mcp/core/mcp_debugger_plugin.gd")
+const MCPModuleManager := preload("res://addons/godot_mcp/core/module_manager.gd")
+const MCPModuleConfig := preload("res://addons/godot_mcp/core/module_config.gd")
 
 const GAME_BRIDGE_AUTOLOAD := "MCPGameBridge"
 const GAME_BRIDGE_PATH := "res://addons/godot_mcp/game_bridge/mcp_game_bridge.gd"
@@ -14,55 +12,144 @@ const SETTING_CUSTOM_BIND_IP := "godot_mcp/custom_bind_ip"
 const SETTING_PORT_OVERRIDE_ENABLED := "godot_mcp/port_override_enabled"
 const SETTING_PORT_OVERRIDE := "godot_mcp/port_override"
 
-var _websocket_server: WebSocketServer
-var _command_router: CommandRouter
-var _status_panel: Control
-var _debugger_plugin: MCPDebuggerPlugin
-
+var _module_manager: MCPModuleManager
 var _current_bind_address := MCPConstants.LOCALHOST_BIND_ADDRESS
 var _current_bind_mode: MCPEnums.BindMode = MCPEnums.BindMode.LOCALHOST
 
 
 func _enter_tree() -> void:
-	_command_router = CommandRouter.new()
-	_command_router.setup(self)
-
-	_websocket_server = WebSocketServer.new()
-	_websocket_server.command_received.connect(_on_command_received)
-	_websocket_server.client_connected.connect(_on_client_connected)
-	_websocket_server.client_disconnected.connect(_on_client_disconnected)
-	add_child(_websocket_server)
-
-	_status_panel = StatusPanel.instantiate()
-	add_control_to_bottom_panel(_status_panel, "MCP")
-
-	_debugger_plugin = MCPDebuggerPlugin.new()
-	add_debugger_plugin(_debugger_plugin)
-
+	MCPLog.info("Plugin initializing...")
+	
+	# Ensure all settings exist
 	_ensure_game_bridge_autoload()
 	_ensure_bind_settings()
-	_setup_bind_ui()
-	_apply_bind_settings(true)
-	MCPLog.info("Plugin initialized")
+	MCPModuleConfig.ensure_settings()
+	
+	# Initialize module system
+	_module_manager = MCPModuleManager.new()
+	add_child(_module_manager)
+	_module_manager.setup(self)
+	
+	# Connect module events
+	_module_manager.module_loaded.connect(_on_module_loaded)
+	_module_manager.module_failed.connect(_on_module_failed)
+	_module_manager.all_modules_loaded.connect(_on_all_modules_loaded)
+	
+	# Register all modules
+	_register_modules()
+	
+	# Load all modules
+	var config := _build_module_config()
+	_module_manager.load_all_modules(config)
+	
+	MCPLog.info("Plugin initialized with module system")
 
 
 func _exit_tree() -> void:
-	if _status_panel:
-		remove_control_from_bottom_panel(_status_panel)
-		_status_panel.queue_free()
-
-	if _websocket_server:
-		_websocket_server.stop_server()
-		_websocket_server.queue_free()
-
-	if _debugger_plugin:
-		remove_debugger_plugin(_debugger_plugin)
-		_debugger_plugin = null
-
-	if _command_router:
-		_command_router = null  # RefCounted - freed automatically
-
+	if _module_manager:
+		_module_manager.unload_all_modules()
+		_module_manager.queue_free()
+		_module_manager = null
+	
 	MCPLog.info("Plugin disabled")
+
+
+func _register_modules() -> void:
+	# Core modules in dependency order
+	_module_manager.register_module("debugger", "res://addons/godot_mcp/core/mcp_debugger_plugin.gd")
+	_module_manager.register_module("websocket", "res://addons/godot_mcp/websocket_server.gd")
+	_module_manager.register_module("router", "res://addons/godot_mcp/command_router.gd", ["websocket"])
+	_module_manager.register_module("ui", "res://addons/godot_mcp/ui/ui_module.gd", ["websocket"])
+
+
+func _build_module_config() -> Dictionary:
+	return {
+		"plugin": self,
+		"bind_address": _resolve_bind_address(),
+		"bind_mode": _get_bind_mode(),
+		"port": _get_listen_port()
+	}
+
+
+func _on_module_loaded(module_name: String) -> void:
+	# Module loader already logged with timing info, just setup connections
+	
+	# Setup module-specific connections after load
+	if module_name == "websocket":
+		var ws = _module_manager.get_module_instance("websocket")
+		if ws:
+			if not ws.command_received.is_connected(_on_command_received):
+				ws.command_received.connect(_on_command_received)
+			if not ws.client_connected.is_connected(_on_client_connected):
+				ws.client_connected.connect(_on_client_connected)
+			if not ws.client_disconnected.is_connected(_on_client_disconnected):
+				ws.client_disconnected.connect(_on_client_disconnected)
+	
+	elif module_name == "ui":
+		var ui = _module_manager.get_module_instance("ui")
+		if ui:
+			var panel = ui.get_panel() if ui.has_method("get_panel") else ui
+			if panel:
+				add_control_to_bottom_panel(panel, "MCP")
+			_setup_bind_ui()
+	
+	elif module_name == "debugger":
+		var debugger = _module_manager.get_module_instance("debugger")
+		if debugger:
+			add_debugger_plugin(debugger)
+
+
+func _on_module_failed(module_name: String, error: String) -> void:
+	MCPLog.error("Module '%s' failed: %s" % [module_name, error])
+	_update_status("Module '%s' failed: %s" % [module_name, error])
+
+
+func _on_all_modules_loaded() -> void:
+	MCPLog.info("All modules loaded successfully")
+	_apply_bind_settings(true)
+
+
+func get_module_manager() -> MCPModuleManager:
+	return _module_manager
+
+
+func get_debugger_plugin():
+	return _module_manager.get_module_instance("debugger")
+
+
+func _on_command_received(id: String, command: String, params: Dictionary) -> void:
+	var router = _module_manager.get_module_instance("router")
+	if not router:
+		MCPLog.error("Command router not loaded, cannot handle command")
+		return
+	
+	var response = await router.handle_command(command, params)
+	response["id"] = id
+	
+	var ws = _module_manager.get_module_instance("websocket")
+	if ws:
+		ws.send_response(response)
+
+
+func _on_client_connected() -> void:
+	var ws = _module_manager.get_module_instance("websocket")
+	var host_info := ""
+	if ws and ws.get_connected_host():
+		host_info = " from %s:%d" % [ws.get_connected_host(), ws.get_connected_port()]
+	var bind_info := "(%s: %s:%d)" % [MCPEnums.get_mode_name(_current_bind_mode), _current_bind_address, _get_listen_port()]
+	_update_status("Connected%s %s" % [host_info, bind_info])
+	MCPLog.info("Client connected%s %s" % [host_info, bind_info])
+
+
+func _on_client_disconnected() -> void:
+	_update_status("Disconnected")
+	MCPLog.info("Client disconnected")
+
+
+func _update_status(status: String) -> void:
+	var ui = _module_manager.get_module_instance("ui")
+	if ui:
+		ui.set_status(status)
 
 
 func _ensure_bind_settings() -> void:
@@ -73,17 +160,17 @@ func _ensure_bind_settings() -> void:
 	if not ProjectSettings.has_setting(SETTING_PORT_OVERRIDE_ENABLED):
 		ProjectSettings.set_setting(SETTING_PORT_OVERRIDE_ENABLED, false)
 	if not ProjectSettings.has_setting(SETTING_PORT_OVERRIDE):
-		ProjectSettings.set_setting(SETTING_PORT_OVERRIDE, WebSocketServer.DEFAULT_PORT)
+		ProjectSettings.set_setting(SETTING_PORT_OVERRIDE, MCPConstants.DEFAULT_WEBSOCKET_PORT)
 	ProjectSettings.save()
 
 
 func _setup_bind_ui() -> void:
-	if not _status_panel:
+	var ui = _module_manager.get_module_instance("ui")
+	if not ui:
 		return
-	if _status_panel.has_method("set_config"):
-		_status_panel.set_config(_get_bind_mode(), _get_custom_bind_ip(), _get_port_override_enabled(), _get_port_override())
-	if _status_panel.has_signal("config_applied") and not _status_panel.config_applied.is_connected(_on_config_applied):
-		_status_panel.config_applied.connect(_on_config_applied)
+	ui.set_config(_get_bind_mode(), _get_custom_bind_ip(), _get_port_override_enabled(), _get_port_override())
+	if ui.config_applied and not ui.config_applied.is_connected(_on_config_applied):
+		ui.config_applied.connect(_on_config_applied)
 
 
 func _get_bind_mode() -> MCPEnums.BindMode:
@@ -99,16 +186,16 @@ func _get_port_override_enabled() -> bool:
 
 
 func _get_port_override() -> int:
-	var raw_value := ProjectSettings.get_setting(SETTING_PORT_OVERRIDE, WebSocketServer.DEFAULT_PORT)
+	var raw_value := ProjectSettings.get_setting(SETTING_PORT_OVERRIDE, MCPConstants.DEFAULT_WEBSOCKET_PORT)
 	var port := int(raw_value)
 	if port < MCPConstants.PORT_MIN or port > MCPConstants.PORT_MAX:
-		MCPLog.warn("Invalid port override '%s'; falling back to default port %d" % [str(raw_value), WebSocketServer.DEFAULT_PORT])
-		return WebSocketServer.DEFAULT_PORT
+		MCPLog.warn("Invalid port override '%s'; falling back to default port %d" % [str(raw_value), MCPConstants.DEFAULT_WEBSOCKET_PORT])
+		return MCPConstants.DEFAULT_WEBSOCKET_PORT
 	return port
 
 
 func _get_listen_port() -> int:
-	return _get_port_override() if _get_port_override_enabled() else WebSocketServer.DEFAULT_PORT
+	return _get_port_override() if _get_port_override_enabled() else MCPConstants.DEFAULT_WEBSOCKET_PORT
 
 
 func _resolve_bind_address() -> String:
@@ -149,25 +236,16 @@ func _is_valid_ipv4(ip: String) -> bool:
 
 
 func _get_wsl_vethernet_ipv4() -> String:
-	# Autodetect "vEthernet (WSL)" IPv4 via PowerShell (Windows only).
 	if OS.get_name() != "Windows":
 		return ""
-
+	
 	var output := []
-	# Use ErrorAction Stop + catch so failures return an empty string and don't emit noisy errors.
-	# Match any adapter alias that contains "WSL" to be resilient to name variations.
-	# Note: The wildcard pattern 'vEthernet*WSL*' provides flexibility but may match
-	# unexpected adapters in custom network configurations. Document expected adapter names.
-	# SECURITY NOTE: Keep this PowerShell command as a fixed string literal. Do NOT concatenate
-	# user input, project settings, environment variables, or any other external data into it,
-	# as that could introduce command injection vulnerabilities. If dynamic behavior is needed,
-	# implement strict validation and avoid direct string interpolation into PowerShell.
 	var cmd := "try { $ip = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.InterfaceAlias -like 'vEthernet*WSL*' } | Select-Object -First 1 -ExpandProperty IPAddress); if ($ip) { $ip } else { '' } } catch { '' }"
 	var args := ["-NoProfile", "-Command", cmd]
 	var code := OS.execute("powershell", args, output, false)
 	if code != 0 or output.is_empty():
 		return ""
-
+	
 	var text := String(output[0]).replace("\r", "")
 	for line in text.split("\n"):
 		var candidate := String(line).strip_edges()
@@ -177,15 +255,18 @@ func _get_wsl_vethernet_ipv4() -> String:
 
 
 func _restart_server() -> void:
-	if _websocket_server:
-		_websocket_server.stop_server()
+	var ws = _module_manager.get_module_instance("websocket")
+	if ws:
+		ws.stop_server()
+	
 	var bind := _resolve_bind_address()
 	var port := _get_listen_port()
 	_current_bind_address = bind
 	_current_bind_mode = _get_bind_mode()
 	var mode_name := MCPEnums.get_mode_name(_current_bind_mode)
-	if _websocket_server:
-		var err := _websocket_server.start_server(port, bind)
+	
+	if ws:
+		var err: Error = ws.start_server(port, bind)
 		if err != OK:
 			_update_status("Failed to bind %s:%d [%s]" % [bind, port, mode_name])
 			return
@@ -206,7 +287,7 @@ func _on_config_applied(config: Dictionary) -> void:
 	ProjectSettings.set_setting(SETTING_BIND_MODE, config.get("bind_mode", MCPEnums.BindMode.LOCALHOST))
 	ProjectSettings.set_setting(SETTING_CUSTOM_BIND_IP, str(config.get("custom_ip", "")))
 	ProjectSettings.set_setting(SETTING_PORT_OVERRIDE_ENABLED, bool(config.get("port_override_enabled", false)))
-	ProjectSettings.set_setting(SETTING_PORT_OVERRIDE, int(config.get("port_override", WebSocketServer.DEFAULT_PORT)))
+	ProjectSettings.set_setting(SETTING_PORT_OVERRIDE, int(config.get("port_override", MCPConstants.DEFAULT_WEBSOCKET_PORT)))
 	ProjectSettings.save()
 	_apply_bind_settings(true)
 
@@ -216,32 +297,3 @@ func _ensure_game_bridge_autoload() -> void:
 		ProjectSettings.set_setting("autoload/" + GAME_BRIDGE_AUTOLOAD, GAME_BRIDGE_PATH)
 		ProjectSettings.save()
 		MCPLog.info("Added MCPGameBridge autoload")
-
-
-func get_debugger_plugin() -> MCPDebuggerPlugin:
-	return _debugger_plugin
-
-
-func _on_command_received(id: String, command: String, params: Dictionary) -> void:
-	var response = await _command_router.handle_command(command, params)
-	response["id"] = id
-	_websocket_server.send_response(response)
-
-
-func _on_client_connected() -> void:
-	var host_info := ""
-	if _websocket_server.get_connected_host():
-		host_info = " from %s:%d" % [_websocket_server.get_connected_host(), _websocket_server.get_connected_port()]
-	var bind_info := "(%s: %s:%d)" % [MCPEnums.get_mode_name(_current_bind_mode), _current_bind_address, _get_listen_port()]
-	_update_status("Connected%s %s" % [host_info, bind_info])
-	MCPLog.info("Client connected%s %s" % [host_info, bind_info])
-
-
-func _on_client_disconnected() -> void:
-	_update_status("Disconnected")
-	MCPLog.info("Client disconnected")
-
-
-func _update_status(status: String) -> void:
-	if _status_panel and _status_panel.has_method("set_status"):
-		_status_panel.set_status(status)
