@@ -20,6 +20,61 @@ var _pending_rejection_peer: StreamPeerTCP = null
 var _connected_host: String = ""
 var _connected_port: int = 0
 
+# Module interface properties
+var _plugin: EditorPlugin
+var _bind_address: String = "127.0.0.1"
+var _port: int = DEFAULT_PORT
+
+
+# Module interface methods
+func module_init(plugin: EditorPlugin, config: Dictionary) -> Error:
+	_plugin = plugin
+	_bind_address = config.get("bind_address", "127.0.0.1")
+	_port = config.get("port", DEFAULT_PORT)
+	
+	var err: Error = start_server(_port, _bind_address)
+	if err != OK:
+		return err
+	
+	MCPLog.info("WebSocket module initialized on %s:%d" % [_bind_address, _port])
+	return OK
+
+
+func module_cleanup() -> void:
+	stop_server()
+	MCPLog.info("WebSocket module cleaned up")
+
+
+func module_get_state() -> Dictionary:
+	return {
+		"was_connected": _is_connected,
+		"connected_host": _connected_host,
+		"connected_port": _connected_port,
+		"peer_data": _ws_peer if _is_connected else null
+	}
+
+
+func module_restore_state(state: Dictionary) -> Error:
+	# Try to restore connection if possible
+	var peer_data = state.get("peer_data")
+	if peer_data:
+		_ws_peer = peer_data
+		_is_connected = state.get("was_connected", false)
+		_connected_host = state.get("connected_host", "")
+		_connected_port = state.get("connected_port", 0)
+		MCPLog.info("WebSocket state restored (connection preserved)")
+	return OK
+
+
+func module_health_check() -> bool:
+	# Check if server is running
+	if not _server:
+		return false
+	# If connected, check if peer is still valid
+	if _is_connected and not _ws_peer:
+		return false
+	return true
+
 
 func _process(_delta: float) -> void:
 	if not _server:
@@ -37,7 +92,7 @@ func _process(_delta: float) -> void:
 
 func start_server(port: int = DEFAULT_PORT, bind_address: String = "127.0.0.1") -> Error:
 	_server = TCPServer.new()
-	var err := _server.listen(port, bind_address)
+	var err: Error = _server.listen(port, bind_address)
 	if err != OK:
 		MCPLog.error("Failed to start server on %s:%d: %s" % [bind_address, port, error_string(err)])
 		return err
@@ -107,7 +162,7 @@ func _accept_connection() -> void:
 	_peer = incoming
 	_ws_peer = WebSocketPeer.new()
 	_ws_peer.outbound_buffer_size = 16 * 1024 * 1024  # 16MB for screenshot data
-	var err := _ws_peer.accept_stream(_peer)
+	var err: Error = _ws_peer.accept_stream(_peer)
 	if err != OK:
 		MCPLog.error("Failed to accept WebSocket stream: %s" % error_string(err))
 		_ws_peer = null
@@ -133,7 +188,7 @@ func _reject_connection(incoming: StreamPeerTCP) -> void:
 	# Accept WebSocket to send proper close code with reason
 	_pending_rejection_peer = incoming
 	_pending_rejection = WebSocketPeer.new()
-	var err := _pending_rejection.accept_stream(_pending_rejection_peer)
+	var err: Error = _pending_rejection.accept_stream(_pending_rejection_peer)
 	if err != OK:
 		# Fall back to TCP disconnect
 		incoming.disconnect_from_host()
@@ -206,7 +261,7 @@ func _handle_packet(packet: PackedByteArray) -> void:
 	var text := packet.get_string_from_utf8()
 
 	var json := JSON.new()
-	var err := json.parse(text)
+	var err: Error = json.parse(text)
 	if err != OK:
 		MCPLog.error("Failed to parse command: %s" % json.get_error_message())
 		_send_error_response("", "PARSE_ERROR", "Invalid JSON: %s" % json.get_error_message())

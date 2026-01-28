@@ -4,6 +4,38 @@ class_name MCPCommandRouter
 
 var _commands: Dictionary = {}
 var _handlers: Array[MCPBaseCommand] = []
+var _plugin: EditorPlugin
+
+
+# Module interface methods
+func module_init(plugin: EditorPlugin, config: Dictionary) -> Error:
+	_plugin = plugin
+	setup(plugin)
+	MCPLog.info("Command router module initialized with %d commands" % _commands.size())
+	return OK
+
+
+func module_cleanup() -> void:
+	_commands.clear()
+	_handlers.clear()
+	MCPLog.info("Command router module cleaned up")
+
+
+func module_get_state() -> Dictionary:
+	return {
+		"commands_count": _commands.size(),
+		"handlers_count": _handlers.size()
+	}
+
+
+func module_restore_state(state: Dictionary) -> Error:
+	# Commands are stateless, just log restore
+	MCPLog.info("Command router state restored")
+	return OK
+
+
+func module_health_check() -> bool:
+	return _commands.size() > 0
 
 
 func setup(plugin: EditorPlugin) -> void:

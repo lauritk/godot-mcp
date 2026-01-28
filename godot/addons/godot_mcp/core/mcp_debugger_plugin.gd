@@ -19,6 +19,45 @@ var _pending_input_map: bool = false
 var _pending_input_sequence: bool = false
 var _pending_type_text: bool = false
 
+# Module interface properties
+var _plugin: EditorPlugin
+
+
+# Module interface methods
+func module_init(plugin: EditorPlugin, config: Dictionary) -> Error:
+	_plugin = plugin
+	MCPLog.info("Debugger plugin module initialized")
+	return OK
+
+
+func module_cleanup() -> void:
+	_active_session_id = -1
+	_pending_screenshot = false
+	_pending_debug_output = false
+	_pending_performance_metrics = false
+	_pending_find_nodes = false
+	_pending_input_map = false
+	_pending_input_sequence = false
+	_pending_type_text = false
+	MCPLog.info("Debugger plugin module cleaned up")
+
+
+func module_get_state() -> Dictionary:
+	return {
+		"active_session_id": _active_session_id,
+		"has_pending_operations": _pending_screenshot or _pending_debug_output or _pending_performance_metrics
+	}
+
+
+func module_restore_state(state: Dictionary) -> Error:
+	_active_session_id = state.get("active_session_id", -1)
+	MCPLog.info("Debugger plugin state restored")
+	return OK
+
+
+func module_health_check() -> bool:
+	return true  # Debugger plugin doesn't have critical health requirements
+
 
 func _has_capture(prefix: String) -> bool:
 	return prefix == "godot_mcp"
